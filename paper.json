@@ -14,7 +14,7 @@
   "tex": "paper/main.tex",
   "problemSources": [
     {
-      "label": "FOCS 2026 · Dorfer, §2, p. 5",
+      "label": "FOCS 2026 · Joseph Dorfer, §2, p. 5",
       "url": "https://arxiv.org/pdf/2602.22874v2#page=5"
     },
     {
@@ -23,5 +23,6 @@
     }
   ],
   "verification": "Six Lean 4.33.1 standard-axiom checks cover cyclic gate-crossing compatibility and the final numerical ratio from the paper's route inequalities. Exact Python checks construct and replay actual flip paths. Correctness and complexity of the whole algorithm are paper proofs, not formalized.",
-  "aiDisclosure": "AI tools assisted the work. No external peer review is claimed."
+  "aiDisclosure": "AI tools assisted the work. No external peer review is claimed.",
+  "zenodoDoi": "10.5281/zenodo.25215990"
 }
