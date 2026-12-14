@@ -1,0 +1,1063 @@
+\documentclass[10pt,a4paper]{article}
+\usepackage[margin=22mm]{geometry}
+\usepackage{amsmath}
+\usepackage{unicode-math}
+\IfFileExists{fonts/lmroman10-regular.otf}{
+\setmainfont{lmroman10-regular.otf}[Path=fonts/,BoldFont=lmroman10-bold.otf,ItalicFont=lmroman10-italic.otf,BoldItalicFont=lmroman10-bolditalic.otf]
+\setmathfont{latinmodern-math.otf}[Path=fonts/]
+\setmonofont{lmmono10-regular.otf}[Path=fonts/]
+}{\setmainfont{Latin Modern Roman}\setmathfont{Latin Modern Math}\setmonofont{Latin Modern Mono}}
+\newenvironment{proof}{\par\noindent\textit{Proof.}\ }{\hfill\rule{.65ex}{.65ex}\par}
+\usepackage[hidelinks]{hyperref}
+
+\newcommand{\toprule}{\hline}
+\newcommand{\midrule}{\hline}
+\newcommand{\bottomrule}{\hline}
+
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\newcommand{\dd}{\operatorname{dist}}
+
+\title{A Strictly Better-Than-Two Approximation for\\
+Convex Triangulation Flip Distance}
+\author{Yuanhongde Wang}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+A flip replaces one diagonal of a convex quadrilateral in a triangulation
+by the other. Dorfer asks whether the minimum number of flips between
+two triangulations of a convex polygon admits a polynomial-time
+approximation with ratio strictly below two. We give a deterministic
+algorithm which returns a flip sequence of length at most
+\((2-1/200000000000)\) times the minimum.
+After exact reductions, pairs close to the elementary lower bound have
+a bounded number of exceptional vertices and two complementary
+structures. A fan-alignment route handles the first. For the second we
+compress runs into boundary edges, choose compatible changes of their
+incident triangles, and then realize these changes by a short walk.
+The walk uses a sparse interval-grid construction and an offline
+binary search tree interpretation to expose the desired quadrilaterals.
+The guarantee is uniform over input pairs; no bound on vertex degrees,
+crossing counts, or sizes of dual-tree components is assumed.
+\end{abstract}
+
+\section{Introduction}
+
+The flip graph of a convex polygon has one vertex for each triangulation;
+two vertices are adjacent when they differ by the replacement of a
+diagonal by the other diagonal in the quadrilateral containing it.
+The classical correspondence between triangulations and rooted ordered
+binary trees identifies flips with rotations \cite{STT}.
+A simple route takes each triangulation to a common fan, and exact
+decomposition at common diagonals yields an approximation factor of two.
+Dorfer \cite[Section~2, p.~5 in version~2]{Dorfer}, after proving
+NP-completeness of deciding the exact distance in the convex model,
+asks for a polynomial-time approximation with ratio better than two.
+Li and Zhang \cite[Theorems~9 and~12]{LiZhang} obtained improvements
+under restrictions involving the maximum number of diagonals incident
+to a vertex, or the absence of internal triangles. Neither condition
+is imposed here.
+
+\begin{theorem}[Main result]\label{thm:main}
+Let \(S,T\) be any two triangulations of the same polygon with \(n\)
+vertices in convex position. There is a deterministic polynomial-time
+algorithm that outputs a flip sequence from \(S\) to \(T\) of length at
+most
+\[
+  \left(2-\frac{1}{200000000000}\right)\dd(S,T).
+\]
+The same factor holds for rotation distance between rooted ordered
+binary trees.
+\end{theorem}
+
+Only the cyclic vertex order is needed. The approximation factor is
+a worst-case bound for the ordinary flip graph.
+
+\paragraph{Proof strategy.}
+After exact reductions a cell with \(m\) diagonals and distance \(m+q\)
+has a computable hub set of size \(O(q)\).
+We count \(C\) vertices of degree one on both sides whose two
+diagonal neighbors are hubs. Fan alignment costs at most
+\(m+C+20000q\), and a route using protected run changes costs at most
+\((11/6)C+1100000(m-C+3)\). Neither route uses \(q\).
+The best of these and the elementary path has factor below two.
+
+\section{Notation and exact reductions}\label{sec:reductions}
+
+All polygons have vertices in strictly convex position. We use the
+same notation for a triangulation and its set of edges, and explicitly
+distinguish diagonals from polygon sides. Two chords cross if they
+meet in the relative interior of both; equivalently their four
+distinct endpoints alternate in cyclic order. Chords that do not
+cross are called compatible. A \emph{fan} at \(p\) has every diagonal
+incident to \(p\). A triangle whose three sides are diagonals is
+called \emph{internal}. An \emph{ear tip} has no incident diagonal.
+
+The following classical normalization facts are due to
+Sleator, Tarjan, and Thurston \cite[Lemma~3]{STT}; see also
+Ceballos and Pilaud \cite[Theorem~6 and Proposition~9, type A]{CP}.
+We state the particular normalization used, since it is important
+that it preserves individual compatible chords, not only distances.
+
+\begin{lemma}[Endpoint fan normalization]\label{lem:normalize}
+For a diagonal \(d=xy\) and endpoint \(x\), define \(N_d(U)\) as
+follows. If \(d\) belongs to \(U\), fix \(U\). Otherwise remove all
+diagonals crossing \(d\) and triangulate the resulting strip by
+a fan at \(x\), which contains \(d\). Then:
+\begin{enumerate}
+\item \(N_d(U)\) contains \(d\) and preserves every edge of \(U\)
+      compatible with \(d\);
+\item if \(U,V\) differ by a flip, \(N_d(U),N_d(V)\) are equal or
+      differ by a flip;
+\item if the flip \(U\to V\) inserts \(d\), then \(N_d(U)=N_d(V)=V\).
+\end{enumerate}
+\end{lemma}
+
+For the explicit algorithm one may compute \(N_d(U)\) by keeping the
+compatible edges, adding \(d\), and for each removed edge \(uv\)
+adding \(xu,xv\), with duplicates ignored. This is the equivalent
+endpoint description of the same fan \cite[Section~4.1]{CP}.
+If a route between two triangulations with a common diagonal ever
+removes that diagonal, normalization shortens the route, because it
+contracts a step that subsequently reinserts it. Thus every shortest
+route preserves common diagonals. The flip distance is additive
+across the subpolygons they delimit: moves fixing those boundaries
+act in one subpolygon at a time, and the local routes can be
+concatenated. Also, if one flip \(U\to U'\) inserts a diagonal of a
+given target, there is a shortest route that begins with it.
+Indeed, normalizing a shortest \(U\)-to-target route at that diagonal
+loses at least the first step that inserts it. Prepending \(U\to U'\)
+therefore gives a route no longer than the original shortest one.
+
+We apply these two reductions repeatedly. For a direct flip applied
+on the target side, append its inverse after solving the residual
+pair. Call a cell \emph{irreducible} if the two triangulations have
+no common diagonal and neither side has a flip inserting an original
+diagonal of the other side. Ignore distance-zero cells. The exact
+reductions terminate in polynomial time. For example, in a collection
+of current cells the total number of missing target diagonals does
+not change upon splitting and decreases whenever a direct flip is
+taken. Each nontrivial split increases the number of cells.
+Every nonempty irreducible cell has \(n\ge 5\), since a quadrilateral
+with different triangulations has a direct flip. Write
+\[
+ m=n-3,\qquad \dd(S,T)=m+q .
+\]
+Each missing target diagonal must be inserted, so \(q\ge0\).
+If \(q=0\), the first step of a shortest route inserts a target
+diagonal, contrary to irreducibility. Thus \(q\ge1\).
+
+\begin{lemma}[Elementary routes]\label{lem:fan}
+From a triangulation of a \(k\)-vertex polygon to the fan at a specified
+vertex \(p\), there is a path whose length is the number of missing
+fan diagonals. In particular any pair on that polygon has a path
+of length at most \(2(k-3)\).
+More generally, if a set of common diagonals is given, a path
+of length at most twice the number of other diagonals is obtained by
+splitting on this set and using fans in the pieces.
+\end{lemma}
+
+\begin{proof}
+In the ordered list of neighbors of \(p\), including its two
+boundary neighbors, a pair of consecutive neighbors with a gap
+in the polygon order bounds a triangle at \(p\). The edge opposite
+\(p\) is a diagonal. Flip it to the chord from \(p\) to the
+opposite vertex of the triangle across it. This adds one missing
+fan diagonal and loses none. Repeat. Concatenating one such path
+with the reverse of another proves the second assertion, and
+splitting proves the last.
+\end{proof}
+
+\section{Structure when the excess \texorpdfstring{\(q\)}{q} is small}\label{sec:hubs}
+
+For a vertex \(v\), let \(s(v)\) and \(t(v)\) denote its numbers of
+incident diagonals in \(S\) and \(T\), respectively. For the analysis
+only, fix a shortest route of length \(m+q\). Call a step of this
+route \emph{ordinary} if it both removes an original \(S\) diagonal
+and inserts an original \(T\) diagonal. At least \(m\) of the
+\(m+q\) steps remove an original \(S\) diagonal (use its first
+removal), and at least \(m\) insert an original \(T\) diagonal
+(use its first insertion). The union of the two exceptional
+step sets has size at most \(2q\). Mark all four vertices of any
+nonordinary step, so at most \(8q\) vertices are marked.
+Also, once an original source diagonal is removed it never recurs,
+and once an original target diagonal is inserted it is never
+removed. Otherwise a shortest prefix or suffix would flip a
+common diagonal. The marks will not be used by the algorithm.
+
+\begin{lemma}[Ears and star gaps]\label{lem:stars}
+Write \(I_R\) for the number of internal triangles of a triangulation
+\(R\), where \(R=S\) or \(T\). Then \(I_S,I_T\le 8q\).
+For any triangulation \(R\) and a set \(P_0\) of possible centers:
+\begin{enumerate}
+\item the number of ordered incidences \((p,v)\) with \(p\in P_0\),
+      \(pv\) an \(R\) diagonal, and \(v\) incident to at least
+      two \(R\) diagonals is at most \(2|P_0|+6I_R\);
+\item the number of pairs \((p,e)\) with \(p\in P_0\)
+      and \(e\) a polygon side not incident to \(p\) whose
+      endpoints have exactly one neighbor of \(p\) in \(R\)
+      is at most \(4|P_0|+6I_R\). Here being a neighbor allows
+      a polygon side.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+If an unmarked vertex has no target diagonals and some source
+diagonals, the first spoke removed there is still flanked by its
+original two spokes or polygon sides. No insertion at that vertex
+could have preceded it: every incident change at an unmarked
+vertex is ordinary. Its removal creates the corresponding target
+diagonal, so this direct flip was available initially, a contradiction.
+Reverse the route to treat the case of no source diagonals.
+Both counts being zero would give a common ear base.
+Thus all ears are marked. The weak dual tree of a triangulation
+has its leaves at ears and its degree-three nodes at internal
+triangles; the number of the latter equals the number of leaves
+minus two for our nontrivial polygons. This proves the bound on
+\(I_S,I_T\).
+
+At \(p\), list diagonal neighbors in their boundary order in the
+chain omitting \(p\). An interior entry \(v\) with a polygon
+edge to each of its predecessor and successor has just one
+diagonal incident to it: the two triangles of the fan at those
+edges already occupy its angle at the boundary. Hence a diagonal
+neighbor of degree greater than one is an end entry or borders
+a gap between consecutive diagonal neighbors. Such a gap
+makes an internal triangle incident to \(p\). Counting two
+entries per gap and three possible centers per internal triangle
+gives the first bound. For the second, include the two
+polygon-side neighbors of \(p\). Each missing interval between
+consecutive neighbors contributes two changes of adjacency
+status on the boundary. An interval between diagonal neighbors
+again gives an internal triangle, and the two fringe pairs account
+for at most four changes per center.
+\end{proof}
+
+Let \(H_0\) consist of the vertices of all internal triangles in
+either triangulation, together with the opposite tips in \(T\)
+at the two polygon sides incident to each \(S\) ear tip, and
+the opposite tips in \(S\) at the two sides incident to each
+\(T\) ear tip. Lemma~\ref{lem:stars} gives
+\[
+ |H_0|\le 3(I_S+I_T) + 2(8q+8q)\le80q .
+\]
+
+\begin{lemma}[The hub structure]\label{lem:hubs}
+There is a computable set \(H\supseteq H_0\) of size at most \(560q\)
+with the following property. Every \(v\notin H\) with \(s(v)\ge2\)
+has \(t(v)=1\), its unique target diagonal joins it to some \(p\in H_0\),
+and all but possibly one extreme entry in the ordered list of its
+source diagonal neighbors are joined to \(p\) by edges of \(T\).
+The symmetric assertion holds with \(S,T\) interchanged.
+\end{lemma}
+
+\begin{proof}
+Consider an unmarked \(v\) with \(s(v)\ge2\) not on an internal
+triangle of \(S\). Its source diagonal neighbors form a consecutive
+run along the polygon boundary. To see this, the triangle between
+any two consecutive source diagonals at \(v\) has two diagonals
+there; since it is not internal, its remaining edge must be a
+polygon side.
+
+Until the first deletion of a spoke at \(v\), no insertion could
+have landed between two consecutive original diagonal neighbors,
+which are adjacent on the polygon boundary. If the first removed
+spoke were between two unchanged neighbors in the source order,
+its flip would have been available initially and would have
+created a target diagonal, since \(v\) is unmarked. Consequently
+the first deleted spoke \(vu\) is extreme in its original run,
+flanked on the outside by a new spoke \(vp\) and on the inside by
+an old spoke \(vw\). The flip inserts the target diagonal \(pw\).
+The vertices \(u,w\) are consecutive on the polygon boundary.
+Both \(v,w\) are diagonal neighbors of \(p\) in \(T\).
+
+If \(p\) is on an internal triangle of \(T\), it is already in
+\(H_0\). Otherwise its target diagonal neighbors are consecutive
+along the boundary, by the same argument as at \(v\) in \(S\).
+The entire boundary interval between \(v,w\) that avoids \(p\)
+is therefore fanned from \(p\) in \(T\).
+On the source side, \(vw\) is a diagonal. The subpolygon cut off
+by \(vw\) on that interval has an ear tip strictly between
+\(v,w\): if it is a triangle use its tip opposite \(vw\), otherwise
+take a dual leaf triangle not using \(vw\). This is an ear of all
+of \(S\), since the two sides incident to the tip are original
+polygon sides. The opposite tips in \(T\) of these sides are \(p\),
+so again \(p\in H_0\).
+
+At most \(2|H_0|+6I_T\) such \(v\) have \(t(v)>1\), by
+Lemma~\ref{lem:stars}(1) applied to \(T\) and \(H_0\).
+For all other vertices under consideration \(vp\) is the only
+target spoke at \(v\). The remaining source spokes disappear
+successively from the same end: if a deletion does not border
+\(vp\), its two neighbors are still its original neighbors,
+by induction on the list of remaining spokes, and the direct
+flip was initially available. Each deletion before the last
+inserts a target edge joining \(p\) to the next surviving
+source neighbor. Thus every source neighbor other than possibly
+\(u\), the first deleted extreme, is joined to \(p\) in \(T\).
+This also proves the reversed assertion using the reversed route.
+
+Compute \(H\) by adding to \(H_0\) all vertices of degree at least
+two on either side that fail that side's test in the lemma
+(the tests refer only to \(H_0,S,T\)). The foregoing argument
+bounds the failures in the source direction by
+\(8q+3I_S+2|H_0|+6I_T\le240q\):
+the terms allow marked vertices, vertices on source internal
+triangles, and the remaining vertices with \(t(v)>1\).
+The same estimate holds in the reverse direction. Therefore
+\(|H|\le80q+480q=560q\).
+\end{proof}
+
+\paragraph{Supported chords.}
+Call an original source diagonal supported if neither endpoint is
+in \(H\) and both endpoints are joined in \(T\) to a single
+\(p\in H\) by edges (possibly polygon sides). Define supported
+target diagonals symmetrically; write \(E_S,E_T\) for these sets.
+Among the source diagonals with neither endpoint in \(H\),
+all but at most \(400q\) are supported, and the analogous bound
+holds in \(T\). Indeed, a diagonal with two degree-one
+endpoints would force the four sides of its flip quadrilateral
+all to be polygon sides, hence \(n=4\). At an endpoint of
+degree at least two, Lemma~\ref{lem:hubs} supplies \(p\in H_0\).
+The only possible unsupported spoke is an extreme \(vu\)
+with \(u\) not joined to \(p\) in \(T\). Its next source
+neighbor \(w\) is joined to \(p\) in \(T\), and \(uw\) is a
+polygon side. The pair \((p,uw)\) is one of the changes counted
+by Lemma~\ref{lem:stars}(2). The unique \(S\) triangle at \(uw\) identifies \(v\), and
+the endpoint not joined to \(p\) identifies \(u\).
+There are at most \(4|H_0|+6I_T\le368q<400q\) charges.
+
+
+\section{Mixed runs and the fan-alignment route}\label{sec:fan-align}
+
+Let \(C\) be the number of vertices outside \(H\) with \(s(v)=t(v)=1\)
+and both unique diagonal neighbors in \(H\). Partition these
+vertices into maximal consecutive runs along the polygon boundary.
+On each run \(z_1,\ldots,z_h\) the unique source diagonal neighbors
+are all the same vertex \(a\), and the target neighbors are all
+the same vertex \(b\). Indeed, the triangle on a polygon side
+between two consecutive run vertices must contain a diagonal at
+each of them: otherwise one of them would be an ear. Thus these
+two diagonals go to the same tip. The tips \(a,b\) are distinct
+because there is no common diagonal. If \(L,R\) bound the run
+on the polygon boundary, neither tip is \(L\) or \(R\);
+otherwise a unique spoke at the nearest run endpoint would
+be a polygon side. The source patch bounded by
+\(L,z_1,\ldots,z_h,R,a\) is a fan at \(a\), and the target patch
+is the corresponding fan at \(b\).
+
+\begin{lemma}[Suppression and erasure]\label{lem:suppress}
+Suppressing all run vertices gives a core polygon with
+\(N=n-C\) vertices, \(m'=m-C=N-3\) diagonals in each triangulation,
+and no common interior diagonal. The triangulations of this
+core are obtained by keeping the edges between retained vertices
+and adding new polygon sides \(LR\) at the suppressed runs.
+A run can instead be erased on both sides at cost \(2h\): flip
+its two patches to fans at \(L\), creating \(LR\) and the same
+triangulation in the run pocket bounded by \(LR\). After this,
+the incident core triangles are \(LRa\) and \(LRb\).
+Any combination of such erasures is possible, and subsequent
+flips in the common core lift without changing erased pockets.
+\end{lemma}
+
+\begin{proof}
+A run vertex has no nonboundary neighbor other than its tip.
+Two patches in one triangulation have disjoint triangle interiors:
+every triangle of a patch contains a run vertex, and a triangle
+containing vertices from distinct runs would give a diagonal
+between two nonconsecutive run vertices. Such a pair cannot
+be incident diagonally, since their diagonal tips are in \(H\).
+Coincidence of boundaries between patches does not cause a
+problem. A newly exposed side \(LR\) was not originally a
+diagonal: it would cross a spoke from the run to \(a\) or \(b\).
+Thus the new sides produce no new common interior diagonals.
+The core has at least four vertices: if a run exists it retains
+\(L,R,a,b\).
+
+Within the source patch, the fan at \(L\) has no diagonal in
+common with the fan at \(a\). Each patch has \(h\) diagonals,
+so Lemma~\ref{lem:fan} changes it to the \(L\)-fan in \(h\)
+steps. The same holds on the target side. The resulting
+pockets agree, and the triangles on the other side of the
+new \(LR\) have the original tips. Distinct patches can
+be treated independently by their disjoint interiors.
+\end{proof}
+
+All supported edges survive suppression, as do their required
+adjacencies to hubs; the only original diagonals removed are
+spokes to run vertices, and no remaining original diagonal is
+a new boundary side. Let \(h_S,h_T\) count core diagonals with
+at least one hub endpoint. Hub-to-hub diagonals contribute
+at most \(2|H|\) on each side, by outerplanarity. Hub-to-nonhub
+diagonals whose nonhub endpoint has original degree at least two
+on its own side contribute at most \(2|H|+6I_R\) on side \(R\)
+by Lemma~\ref{lem:stars}(1). A retained nonhub of diagonal
+degree one on both sides cannot contribute twice to the remaining
+count, because if both its tips were hubs it would have been
+suppressed. If a nonhub had degree at least two on one side,
+the edges on that side have already been counted.
+Consequently
+\begin{align}
+ h_S+h_T
+ &\le N+8|H|+6(I_S+I_T)
+ \le m'+4579q, \label{eq:hubs-bound}\\
+ |E_S|+|E_T|
+ &\ge 2m'-(h_S+h_T)-800q
+ \ge m'-5379q. \label{eq:supported-bound}
+\end{align}
+Here \(N=m'+3\) and \(q\ge1\). The last bound also shows why
+it is useful to suppress all these runs in this route.
+
+\begin{proposition}[Dual-fan route]\label{prop:fanroute}
+A computable route from \(S\) to \(T\) has length at most
+\(m+C+20000q\).
+\end{proposition}
+
+\begin{proof}
+Erase all the runs on both sides. Work on the core polygon.
+If all its vertices are in \(H\), use the fan fallback on
+the core. This costs at most \(2m'\), and \(m'\le |H|\le560q\);
+adding \(2C\) proves the claim. Otherwise perform the following
+on the source core and then symmetrically on the target core.
+
+Remove the hub-to-hub diagonals as a set for the purpose of
+defining holes, leaving all other edges fixed. Each hole
+has a nonhub vertex: if all its vertices were hubs then no
+edge of its boundary could be an interior diagonal, so it
+would be the entire polygon. Retriangulate every hole by a
+fan at a nonhub vertex. This is implemented by actual flips
+inside the holes, not by edge deletion. There are at most
+\(2|H|\) removed diagonals and at most that many hole
+interior diagonals in total, so even \(4|H|\) is a valid
+upper bound on the cost. No hub-to-hub diagonal remains;
+every edge with a nonhub endpoint that was fixed is still
+present. The total number of diagonals with any hub endpoint
+cannot increase, because the holes add only as many diagonals
+as were removed.
+
+In this modified triangulation consider the fan star at
+each hub \(p\). Different hub stars have disjoint triangle
+interiors except where a triangle uses a polygon side joining
+two hubs, because a triangle with two hub vertices would
+otherwise require a hub-to-hub diagonal. Remove such fringe
+triangles from both stars. What remains for \(p\) is the
+fan region with vertex set \(p\) and its nonhub neighbors
+(including polygon-side neighbors); it may be empty. Distinct
+remaining fan regions have disjoint interiors. A chord of
+\(E_T\) supported by \(p\) joins two of those nonhub neighbors,
+so it lies in that fan region or on its boundary. If it
+lies on the boundary it already belongs to the triangulation.
+
+In each nonempty remaining region, choose any completion
+of its \(E_T\) chords to a triangulation, using their
+compatibility in \(T\). Reverse the fan path of
+Lemma~\ref{lem:fan} to obtain that completion. Only interior
+spokes at \(p\) are removed in this process, so the source
+\(E_S\) chords remain throughout. The count of these
+spokes over all regions is at most \(h_S\). The resulting
+source and the result of the symmetric target construction
+both contain \(E_S\cup E_T\). These two original edge sets
+are disjoint. Split at their union and join the intermediate
+triangulations with the elementary route, costing at most
+\(2(m'-|E_S|-|E_T|)\). Undo the target-side operations,
+including its erasures.
+
+The total is at most
+\[
+ 2C + 8|H| + h_S+h_T+2(m'-|E_S|-|E_T|).
+\]
+By \eqref{eq:hubs-bound} and \eqref{eq:supported-bound} this is at
+most \(m+C+(4480+4579+10758)q\le m+C+20000q\).
+\end{proof}
+
+\section{Protected changes along the core boundary}\label{sec:gates}
+
+Use the same full core, with \(N\) vertices, for a different route.
+A suppressed run of length \(h\) presents a core boundary edge
+\(LR\) with old incident triangle \(LRa\) and new incident triangle
+\(LRb\). Call this boundary edge and its two tips a \emph{gate}
+of weight \(h\). We choose some gates to preserve and erase
+all other runs at a cost \(2h\) per run as before.
+For each preserved gate we will change its incident triangle just
+once, by a dedicated flip in the quadrilateral on
+\(L,R,a,b\). When the run is expanded, this replaces the fan
+at \(a\) by the fan at \(b\) in the polygon consisting of the
+four quadrilateral vertices and the \(h\) run vertices.
+Those fans have no common interior diagonal, so this takes
+\(h+1\) flips, only \(h\) more than the one flip in the core.
+Outside its designated flip the incident triangle is fixed
+and the run patch is carried unchanged.
+
+\subsection{Choosing compatible gates and an order}\label{sec:gate-order}
+
+Number the core vertices in their cyclic order after a linear cut
+at a retained vertex. Put a virtual point \(r_i\) in each gate
+gap \(L_iR_i\), with a wraparound gap placed after the last
+vertex in the linear order. Each gate has one of the six linear
+orders of \(r_i,a_i,b_i\) as its type. Preserve a type of largest
+total weight, at least \(C/6\). For types
+\[
+  r<a<b,\qquad a<b<r,\qquad b<r<a
+\]
+process the selected gates in increasing order of \(r\).
+For the other three types process them in decreasing order.
+An old gate has two \emph{locks} (edges to be fixed),
+\(L_i a_i,R_i a_i\); its new locks are
+\(L_i b_i,R_i b_i\). A polygon side is fixed automatically.
+
+\begin{lemma}[Compatible locks and quadrilaterals]\label{lem:lockcompat}
+At every moment, the old locks of the pending gates and the new
+locks of the processed gates are pairwise compatible. At a
+designated gate \(i\), the active locks of all other gates are
+compatible with every side and both diagonals of the
+quadrilateral \(Q_i\) on \(L_i,R_i,a_i,b_i\).
+\end{lemma}
+
+\begin{proof}
+The virtual chord families \(r_i a_i\) and \(r_i b_i\)
+are individually noncrossing, as witnessed by the source and
+target spokes at a run vertex. A proper crossing of actual
+locks from distinct gates implies a proper crossing of their
+virtual chords: slide their gap endpoints inside the corresponding
+gaps, which contain no other retained endpoint. Strict cyclic
+alternation is preserved; if a pair of actual locks shared an
+endpoint it did not cross in the first place.
+
+Suppose \(r_i<r_j\). In type \(r<a<b\), a crossing of a new
+virtual chord at \(i\) and an old one at \(j\) would give
+\(r_i<r_j<b_i<a_j<b_j\). Then the two new chords cross.
+In type \(a<b<r\), the same crossing requires
+\(a_i<b_i<a_j<r_i<r_j\), so the two old chords cross.
+In type \(b<r<a\) the two intervals are disjoint.
+Exchanging old and new and reversing the order proves the
+other three cases. This also proves compatibility with both
+old and new locks of gate \(i\) at its event: compare each
+other gate to \(i\) immediately before and immediately after.
+
+All sides and both diagonals of \(Q_i\), except possibly
+\(a_i b_i\), are among the old and new locks of gate \(i\)
+and the polygon side \(L_iR_i\).
+A chord crossing \(a_i b_i\) and otherwise compatible with
+those edges must have an endpoint in \(Q_i\); to enter
+the quadrilateral through a different side would cross it.
+No polygon vertex lies in the interior of \(Q_i\).
+An endpoint \(a_i\) or \(b_i\) would not permit a proper
+crossing of \(a_i b_i\), and a chord from \(L_i\) or \(R_i\)
+crossing \(a_i b_i\) crosses the opposite quadrilateral
+diagonal as well. Therefore the remaining side is also
+compatible.
+\end{proof}
+
+\subsection{Projecting an unprotected walk}\label{sec:projection}
+
+Suppose for now that we can find a core walk from its source
+to its target triangulation with one designated occurrence of the
+desired flip for each preserved gate, in the selected order.
+No restrictions on its other flips are assumed. The sides of
+\(Q_i\) are present at the two endpoints of its designated flip,
+and the change is precisely from \(LRa\) to \(LRb\) there.
+
+For each segment between designated flips, apply to every
+state a composition of endpoint normalizations from
+Lemma~\ref{lem:normalize}, one at each currently active lock.
+Use a fixed common order of slots indexed by gates and their
+two lock positions; the diagonal normalized in a gate's
+slot changes from old to new only at its designated event.
+Omit polygon-side identity operations. The locks are
+compatible, so each composition lands in their common face
+and fixes states already there. Each segment is now no longer
+than before, after identical consecutive states are suppressed.
+The starting and ending triangulations are fixed.
+
+At a designated flip \(X\to Y\) for gate \(i\), the old locks
+are already in \(X\) and the new ones are already in \(Y\).
+The other locks do not change and are compatible with both
+sets by Lemma~\ref{lem:lockcompat}. Thus the two slot operations
+of gate \(i\) act as identities at their positions for these
+endpoints; the two endpoint images are obtained by the same
+composition of the other slots. They are equal or adjacent
+by Lemma~\ref{lem:normalize}. In fact they are adjacent:
+the two different quadrilateral diagonals survive on the
+respective sides, as do all four sides of \(Q_i\). The images
+therefore differ by the specified flip. The projected walks
+concatenate as claimed. All other preserved gates keep their
+locked incident triangles at this event. In particular no
+other preserved gate edge is a side of \(Q_i\), since the
+flip would also change the triangle at that side of \(Q_i\).
+This proves that replacing the event by the \(h+1\) flips in
+the expanded patch leaves every other preserved gate patch
+alone, even when gates share a retained endpoint. The
+non-designated flips lift one for one.
+
+It remains to construct a polynomial-time unprotected walk
+of length at most \(1100000N\) visiting the quadrilaterals
+in the required order. We give a direct construction next.
+
+
+\section{A short walk visiting the prescribed quadrilaterals}\label{sec:grid}
+
+We use two ideas from the binary search tree literature: a
+supergrid built by merging sparse rectangles
+\cite[Section~4]{BKO}, and the offline interpretation of
+arboral satisfaction through trees ordered by next-use times
+\cite[Section~2.3]{DHIKP}. We give the specialized
+construction and proof, so no external BST algorithm,
+asymptotic constant, or assumption on access sequences is needed.
+
+\subsection{The request points and a sparse interval-grid lemma}
+
+Fix the linear numbering \(0,\ldots,N-1\) used for the selected
+gates, and the base polygon side \((0,N-1)\).
+At each event request \(L_i,R_i,a_i,b_i\), omitting the
+two base vertices whenever they occur. List the requests in
+event order with these four positions in fixed order within an
+event. The total number \(M\) of requests is at most \(4N\).
+If there is no event, the elementary core fan route already
+suffices. Otherwise each event contributes at least two
+requests, since its four vertices are distinct.
+
+Clone each requested vertex into as many consecutive labels as
+it has occurrences. The clone blocks are in the linear order
+of their original labels. Allocate disjoint subblocks to the
+four streams \(L,R,a,b\) within a vertex block. In either tip
+stream, assign decreasing clone labels to occurrences of the
+same tip in increasing order of the virtual gap; within the
+two endpoint streams use the same tie rule if necessary.
+Let \(A_0\) consist of one point per request, with coordinates
+(clone label, request time) numbered \(1,\ldots,M\) in each
+dimension. Both coordinates are separately distinct.
+
+\begin{lemma}[Interval-grid sparsity]\label{lem:grid-sparse}
+Partition the request times into \(r\) consecutive strips
+and the clone labels into \(s\) consecutive strips.
+At most \(8(r+s)\) of the \(rs\) cells contain a request point.
+\end{lemma}
+
+\begin{proof}
+The \(L,R\) streams are monotone in event order, even in the
+possible wraparound gap: \(L\) is then the last vertex and
+\(R=0\) is omitted. Dropping the base vertices and reversing
+event order when required preserves monotonicity. Each of
+these two streams meets at most \(r+s\) cells.
+
+For either tip stream, place the clones and the virtual gaps
+in the common linear polygon order. The arcs from gaps to
+their tips do not cross. Distinct tip labels retain their
+strict cyclic order, and at a repeated tip our tie rule
+makes the arcs nested. In fact, for equal right tips and
+\(i<j\) in gap order the endpoint order is
+\(r_i,r_j,x'_j,x'_i\); for equal left tips the order is
+\(x'_j,x'_i,r_i,r_j\). All tips in the stream are on
+the same linear side of their own gaps by the choice of
+a single type. The \(r\) time strips split this stream's
+gaps into at most \(r\) intervals along that common line,
+because event order is sorted by gap. The \(s\) clone
+strips split its tip labels into at most \(s\) intervals.
+Overlay the two families of cuts, giving at most \(r+s\)
+intervals, each with a fixed time-strip identifier on its
+gaps and a fixed clone-strip identifier on its tips.
+
+Contract the intervals into vertices in the same polygon
+order. Ignoring loops and parallel edges, the result is a
+simple noncrossing graph: distinct alternating intervals
+would force alternating original endpoints. There are at
+most \(2(r+s)\) distinct nonloop unordered pairs and at
+most \(r+s\) distinct loops. Each unordered pair contributes
+at most one occupied cell for this stream, because all its
+arcs are directed in the same linear direction, from gap
+to tip, and the row and column labels are fixed within their
+intervals. A loop also contributes at most one cell.
+This gives at most \(3(r+s)\) cells per tip stream,
+and the four bounds sum to \(8(r+s)\).
+\end{proof}
+
+\subsection{Greedy coarsening and a small supergrid}\label{sec:supergrid}
+
+Start with a singleton active rectangle for each point
+of \(A_0\) and singleton strips in each dimension. An active
+rectangle is always the bounding box of the original points
+it represents and lies in one current cell. We maintain
+at most \(64\) active rectangles per strip. If two rectangles
+are in the same cell, merge them into their bounding box.
+Otherwise, if more than one rectangle remains, let
+\(t=\max(r,s)\ge2\). The number of active rectangles is at most
+\(8(r+s)\le16t\), by Lemma~\ref{lem:grid-sparse}, since there
+is at most one rectangle in an occupied cell and every such
+cell contains an original point. Among adjacent pairs of
+strips in a dimension with \(t\) strips, some pair has total
+load at most \(32t/(t-1)\le64\), since each rectangle is counted
+at most twice in the pair totals. Merge that pair of strips.
+These operations preserve the load bound and terminate with
+one active rectangle. Scanning in a fixed order is deterministic. Both operation counts
+are linear in \(M\).
+
+Maintain a point set \(A\), initially \(A_0\). At a merge
+\(Q_1,Q_2\to Q\), let \(G\) be the grid of vertical and
+horizontal lines through sides of \emph{pre-merge} active
+rectangles. Add every intersection of a vertical and a
+horizontal line of \(G\) inside \(Q\), including on its
+boundary. A strip coarsening adds no points. Each new
+rectangle lies in one cell; vertical side coordinates that
+lie in its horizontal extent come only from the same strip,
+and likewise horizontally. Thus there are at most \(128\)
+lines in either direction meeting the corresponding extent,
+and in particular no more than \(67600\) new points per
+merge (a conservative bound). Every added coordinate is an
+original clone or time coordinate, possibly in a new
+combination. Consequently
+\begin{equation}\label{eq:pointsize}
+ |A|\le67601 M\le270404N .
+\end{equation}
+
+We now justify the supergrid property, following the grid
+idea in \cite[Lemmas~4.1--4.2]{BKO} but tracking one owner
+per point. Each point of \(A\) has an active rectangle
+containing it as its owner. Singleton ownership is used
+initially. When merging \(Q_1,Q_2\), switch their points
+to owner \(Q\), assign truly new points to \(Q\), and keep
+all other ownership. Maintain two invariants:
+\begin{enumerate}
+\item All intersections of the current rectangle-side grid
+      lying inside an active rectangle are already in \(A\).
+\item Any two points of \(A\) whose owners overlap in either
+      coordinate projection (including equal owners)
+      are joined, through points of \(A\), by a rectilinear
+      path monotone in both coordinates.
+\end{enumerate}
+Both invariants hold initially. A new box uses side
+coordinates already present, so side coordinates can only
+disappear, proving (1) by the filling rule.
+
+For (2), write \(B\) for all pre-merge grid intersections
+inside \(Q\), including old points. Two points of \(B\)
+can be joined through a bend in \(B\). A pre-merge grid
+point \(c\) inside an old active rectangle \(J\) already
+belongs to \(A\) by (1). Its old owner contains \(c\),
+so its projections overlap \(J\), and by the old invariant
+\(c\) can be joined monotonically to any point owned by \(J\).
+
+First consider \(x\in B\) and an old point \(y\) with
+pre-merge owner \(J\), where \(Q,J\) overlap in some
+projection. If \(x\) lies inside \(J\), the preceding
+observation gives the path. If exactly one of its coordinates
+lies in the corresponding extent of \(J\), project \(x\)
+into \(J\) along the other coordinate to the nearest boundary
+point \(c\). This is a pre-merge grid point in \(J\).
+The segment to \(c\) and the old path from \(c\) to \(y\)
+are monotone together. If \(x\) is outside both extents,
+take \(c\) to be the nearest corner of \(J\). One of the two
+rectilinear bends from \(x\) to \(c\) lies in \(B\):
+for example, if the horizontal extents overlap, \(c_x\)
+lies in the horizontal extent of \(Q\), so
+\((c_x,x_y)\in B\). Again this gives a monotone path to
+\(y\), since \(c\) is coordinatewise between \(x\) and \(y\).
+
+Finally consider an old point \(x\) formerly owned by
+\(Q_i\) for \(i=1\) or \(2\), and an old point \(y\)
+formerly owned by \(J\). If their old owners overlapped in
+some projection, keep their old path. Otherwise, for a
+new connection required by invariant (2), \(Q\) and \(J\)
+overlap in some projection (also when \(J\) is the other
+merged box). Choose the corner \(c\) of \(Q_i\) nearest
+\(J\). The old boxes are disjoint in both projections,
+so \(c\) lies coordinatewise between \(x\) and \(y\).
+It was already a point of \(A\) by (1), and is in \(B\).
+Connect \(x\) to \(c\) by the old invariant and \(c\) to
+\(y\) by the preceding argument. Unchanged owners require no new paths.
+
+At termination all points have the same owner, so every
+pair has such a monotone path. Collapse each clone column
+to its original vertex label, and each group of request
+times at an event to one row. Both coordinate maps preserve
+order, so every monotone rectilinear path is preserved
+after deleting zero-length steps. In particular, two
+compressed points distinct in both coordinates have some
+third point in their closed spanning rectangle: a
+rectilinear path between them must have a nontrivial first
+step and cannot reach the other point in a single step.
+This is the arboral satisfaction property of
+\cite{DHIKP}. Let \(F_i\) be the set of keys in event row \(i\)
+in this compressed point set. It includes every nonbase
+vertex required at event \(i\), and
+\begin{equation}\label{eq:Fsize}
+ \sum_i |F_i|\le270404N .
+\end{equation}
+The implementation accumulates the final \(F_i\)'s directly.
+
+\subsection{Exposing quadrilaterals with an offline treap}
+
+Root a core triangulation at the polygon side \((0,N-1)\).
+Its triangle incident to this side has opposite vertex
+\(x\in\{1,\ldots,N-2\}\). Recursing on the two subpolygons
+gives a binary search tree with root key \(x\), whose
+key order is the vertex order. A missing triangle on a
+degenerate subinterval corresponds to an empty subtree.
+Every such binary search tree encodes a triangulation.
+A root-connected, ancestor-closed prefix of the tree
+corresponds to the triangulated subpolygon whose vertices
+are its keys together with \(0,N-1\).
+This follows recursively from the subinterval decomposition:
+all outside subtrees attach at disjoint frontier sides, and
+their interiors need not be changed when this prefix is
+retriangulated.
+
+At the beginning of event \(i\), give key \(x\) priority
+equal to the first row \(j\ge i\) in which it appears,
+or \(+\infty\) if there is none. Use a binary search tree
+heap-ordered by these priorities (a treap; ties can be
+broken arbitrarily). Choose any such initial tree. In it,
+\(F_i\) is an ancestor-closed root prefix: exactly its keys
+have the minimum priority \(i\). Update the tree after the
+event by reshaping only the prefix into a heap for the
+new priorities, based on rows strictly after \(i\).
+All outside subtrees stay attached in their ordered gaps.
+
+For completeness, a proof that the new whole tree is a
+treap is as follows. Let the open key gap of such an
+outside subtree have earliest future occurrence \(j\).
+If \(j<+\infty\), each real boundary key \(a\) of that
+gap appears in some row \(i<k\le j\).
+Otherwise take a key \(x\) in the gap at row \(j\)
+closest to \(a\) among gap keys in that row. The rectangle
+between \((a,i)\) and \((x,j)\) is empty of third points:
+there is no gap key in row \(i\), no earlier occurrence
+in the gap, no closer gap key at row \(j\), and by
+assumption no later occurrence of \(a\) through row \(j\).
+This contradicts arboral satisfaction.
+Thus each boundary key of the gap has new priority at
+most \(j\). The parent of the outside subtree after
+reshaping is one of these boundary keys (for an outermost
+gap, the sole real boundary key). It satisfies the heap
+condition across the attachment, and the subtree itself
+has not changed priorities. Gaps with \(j=+\infty\)
+require no argument. This is the next-use treap construction
+of \cite[Section~2.3]{DHIKP} in the present setting.
+
+The prefix at row \(i\) contains all four vertices of
+\(Q_i\) as polygon vertices, including the two possible
+base vertices. Let \(t_i=|F_i|\), the number of triangles
+in that prefix polygon. Inside it use an elementary
+fan route to any triangulation containing \(Q_i\) with
+the old diagonal. Such a completion exists by compatibility
+of the indicated chords in the convex polygon; it can be
+found by extending them greedily. Perform the prescribed
+flip and designate this occurrence. Then use another
+fan route inside the same prefix polygon to reach the
+specified next treap prefix. The two local routes cost
+at most \(4t_i\) in total, besides the designated flip.
+Connect the initial and final treaps to the source and
+target core triangulations by elementary fan routes at
+cost at most \(4N\). There are at most \(N\) events.
+Thus the unprotected core walk has length at most
+\begin{equation}\label{eq:beta}
+ 4\sum_i t_i + N + 4N
+ \le1081621N <1100000N .
+\end{equation}
+It is constructed in polynomial time: the grid has
+linearly many merge and coarsening steps, the completions
+and tree reshapes can be computed by direct scans, and
+the flip walks themselves have polynomial length.
+
+\begin{proposition}[Protected gate route]\label{prop:gateroute}
+A computable route from \(S\) to \(T\) has length at most
+\[
+ \frac{11}{6}C +1100000(m-C+3).
+\]
+\end{proposition}
+
+\begin{proof}
+Use the chosen gate type, projecting the walk of
+\eqref{eq:beta} by the procedure in Section~\ref{sec:projection}.
+The projection cannot lengthen it. If the total preserved
+weight is \(C_*\ge C/6\), expanding the preserved runs
+adds \(C_*\) flips and erasing the other runs at the
+two ends adds \(2(C-C_*)\). Thus the full route has
+length at most
+\[
+ 1100000N + 2C-C_*
+ \le 1100000(m-C+3)+\frac{11}{6}C .
+\]
+If there are no runs use the elementary core fan route,
+which also satisfies this bound.
+\end{proof}
+
+
+\section{Combining the routes}\label{sec:combine}
+
+Set \(\beta=1100000\), \(x=m-C\), and \(D=20003\).
+On an irreducible cell the elementary route costs at most \(2m\).
+By Propositions~\ref{prop:fanroute} and~\ref{prop:gateroute},
+the other two route lengths \(A,B\) satisfy
+\[
+ A\le 2m-x+20000q,\qquad
+ B\le \frac{11}{6}m+\beta x+3\beta q .
+\]
+For the latter inequality we used \(q\ge1\) and dropped the
+nonpositive term from substituting \(C=m-x\).
+The minimum of \(A,B\) is no greater than the weighted
+mean with weights \(\beta/(\beta+1)\) and \(1/(\beta+1)\),
+respectively; these weights cancel the \(x\) terms. We obtain
+\[
+ \min(A,B) \le (2-\alpha)m+Dq ,
+ \qquad \alpha=\frac{1}{6(\beta+1)} .
+\]
+Average this upper bound with \(2m\), giving the former
+weight \(1/D\). The length of the shortest of the three
+constructed routes is at most
+\[
+ (2-\alpha/D)m+q
+ \le (2-\alpha/D)(m+q) .
+\]
+Since
+\[
+ 6D(\beta+1)=120018(1100000+1)<200000000000 ,
+\]
+the factor on this irreducible cell is at most
+\(2-1/200000000000\). Cells separated by common diagonals
+have additive optima, and each peeled flip has exact
+relative cost one. Combining their routes preserves
+the factor for the original pair, including the empty path
+when \(S=T\). The reduction, all choices, and the flip
+sequence construction are deterministic and polynomial-time.
+Finally the rooted ordered binary tree correspondence with
+the base side fixed preserves the flip graph, so it
+transfers the factor to rotation distance. This proves
+Theorem~\ref{thm:main}.
+
+\section{Implementation crosswalk and finite checks}\label{sec:implementation}
+
+The pure-Python reference takes \(n\) and two diagonal sets on
+labels \(0,\ldots,n-1\), and returns (removed, inserted) diagonal pairs.
+It performs exact reductions, then constructs all three paths per
+irreducible cell and chooses the shortest. It concatenates the paths
+with the exact steps. The routine \verb|perform| checks that the
+diagonals are opposite in a present quadrilateral. Every constructed
+path, not just the one returned, is replayed to its target.
+No exact search is used by the reference.
+
+\begin{center}
+\begin{tabular}{@{}p{.40\linewidth}p{.55\linewidth}@{}}
+\toprule
+Argument & Reference routines \\
+\midrule
+Exact reductions and elementary path
+ & \verb|solve|, \verb|split|, \verb|flippable_direct|,
+   \verb|fan_path| \\
+Computing hubs, mixed runs, and core
+ & \verb|hubs_and_gates|, \verb|remove_runs|,
+   \verb|compressed|, \verb|erase| \\
+Dual-fan alignment
+ & \verb|supported|, \verb|install_fans|, \verb|branch_a| \\
+Scheduling, sparse grids and treaps
+ & \verb|selected_group|, \verb|gate_rows|,
+   \verb|treap|, \verb|unprotected| \\
+Projection, expansion, and path selection
+ & \verb|normalize|, \verb|protected|, \verb|lift|,
+   \verb|branch_b|, \verb|solve| \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The separate verifier uses exact BFS only for \(n\le8\),
+as a post hoc comparator to the reference output.
+It tested both orientations of all \(9609\) distinct unordered
+pairs on \(4\le n\le8\), for \(19218\) calls to \verb|solve|.
+There were \(4042\) irreducible subcalls and \(454\) with
+nonempty protected gate groups. The largest observed ratio
+in this range was \(8/6\). Each nonfallback route was the
+shortest constructed route in four oriented \(n=8\) cases.
+For example, denoting an unordered diagonal by \(ij\):
+\begin{center}
+\begin{tabular}{@{}llrrr@{}}
+\toprule
+Source & Target & Fan & Dual fans & Gates \\
+\midrule
+\(02,27,35,36,37\) & \(06,14,15,16,24\) & \(8\) & \(7\) & \(11\)\\
+\(02,25,26,27,35\) & \(04,13,14,46,47\) & \(8\) & \(8\) & \(7\)\\
+\bottomrule
+\end{tabular}
+\end{center}
+An additional synthetic test suite used \(75\) larger
+fixtures, up to \(n=64\), including inflated run patches.
+It checked feasibility and endpoints by replay, not by
+exact search on those inputs. It recovered \(337\) preserved run vertices in these irreducible cells.
+
+\paragraph{Reference identifiers.}
+SHA-256 digests for the two files:
+\begin{flushleft}\small
+\texttt{dorfer\_reference.py}\\
+{\scriptsize\ttfamily 8828d32ab995cd2be68ff224184e3173a61cde4f5232fc3476cbb2f3f902a085}\\[3pt]
+\texttt{verify\_dorfer\_reference.py}\\
+{\scriptsize\ttfamily 212d82c25d34303c37b41cd6ca2cb911eabcd763e8cf7bb9bdfefd05b5a994fd}
+\end{flushleft}
+A reproducibility run is \verb|python3 -B verify_dorfer_reference.py|.
+The finite checks above used Python 3.12.
+
+\paragraph{Formal verification and disclosure.}
+AI tools assisted research, proof development, verification and writing.
+Six Lean~4.33.1 checks certify the virtual-gap crossing implication,
+the two gate-order compatibility lemmas and numerical consequences
+of the stated route inequalities, including additivity for one exact flip.
+They use only the standard axioms. The reduction from triangulations,
+the construction and validity of all routes, and their length and time
+bounds are proved in the text, not formalized in Lean.
+
+\begin{thebibliography}{9}
+
+\bibitem{BKO}
+Benjamin Aram Berendsohn, L\'aszl\'o Kozma, and Michal Opler.
+\newblock Optimization with pattern-avoiding input.
+\newblock In \emph{Proceedings of the 56th ACM Symposium on Theory
+  of Computing (STOC)}, pages 671--682, 2024.
+\newblock \href{https://doi.org/10.1145/3618260.3649631}{DOI};
+  \href{https://arxiv.org/abs/2310.04236}{full version}.
+
+\bibitem{CP}
+C\'esar Ceballos and Vincent Pilaud.
+\newblock The diameter of type \(D\) associahedra and the
+  non-leaving-face property.
+\newblock \emph{European Journal of Combinatorics}, 51:109--124, 2016.
+\newblock \href{https://doi.org/10.1016/j.ejc.2015.04.006}{DOI};
+  \href{https://arxiv.org/abs/1406.0368}{full version}.
+
+\bibitem{DHIKP}
+Erik D. Demaine, Dion Harmon, John Iacono, Daniel Kane, and
+  Mihai P\u{a}tra\c{s}cu.
+\newblock The geometry of binary search trees.
+\newblock In \emph{Proceedings of the 20th Annual ACM--SIAM
+  Symposium on Discrete Algorithms (SODA)}, pages 496--505, 2009.
+\newblock \href{https://doi.org/10.1137/1.9781611973068.55}{DOI};
+  \href{https://erikdemaine.org/papers/BST_SODA2009/}{author version}.
+
+\bibitem{Dorfer}
+Joseph Dorfer.
+\newblock Flip distance between triangulations of convex polygons
+  is NP-complete.
+\newblock \emph{FOCS}, 2026.
+\newblock \href{https://arxiv.org/pdf/2602.22874v2}{arXiv:2602.22874v2};
+  see \href{https://arxiv.org/pdf/2602.22874v2#page=5}{Section~2, p.~5}.
+  \href{https://focs.computer.org/2026/accepted-papers/}{Conference record}.
+
+\bibitem{LiZhang}
+Ming Li and Louxin Zhang.
+\newblock Better approximation of diagonal-flip transformation
+  and rotation transformation.
+\newblock In \emph{Computing and Combinatorics (COCOON)},
+  LNCS 1449, pages 85--94, 1998.
+\newblock \href{https://doi.org/10.1007/3-540-68535-9_12}{DOI}.
+
+\bibitem{STT}
+Daniel D. Sleator, Robert E. Tarjan, and William P. Thurston.
+\newblock Rotation distance, triangulations, and hyperbolic geometry.
+\newblock \emph{Journal of the American Mathematical Society},
+  1(3):647--681, 1988.
+\newblock \href{https://doi.org/10.1090/S0894-0347-1988-0928904-4}{DOI};
+  \href{https://www.cs.cmu.edu/~sleator/papers/rotation-distance.pdf}{author copy}.
+
+\end{thebibliography}
+\end{document}

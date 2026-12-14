@@ -1,0 +1,27 @@
+{
+  "title": "A Strictly Better-Than-Two Approximation for Convex Triangulation Flip Distance",
+  "status": "preprint",
+  "authors": [
+    {
+      "name": "Yuanhongde Wang",
+      "orcid": "0009-0002-0915-1481"
+    }
+  ],
+  "date": "2026-12-15",
+  "version": "1.0.0",
+  "license": "MIT",
+  "pdf": "paper/main.pdf",
+  "tex": "paper/main.tex",
+  "problemSources": [
+    {
+      "label": "FOCS 2026 · Dorfer, §2, p. 5",
+      "url": "https://arxiv.org/pdf/2602.22874v2#page=5"
+    },
+    {
+      "label": "FOCS 2026 · Accepted-papers list",
+      "url": "https://focs.computer.org/2026/accepted-papers/"
+    }
+  ],
+  "verification": "Six Lean 4.33.1 standard-axiom checks cover cyclic gate-crossing compatibility and the final numerical ratio from the paper's route inequalities. Exact Python checks construct and replay actual flip paths. Correctness and complexity of the whole algorithm are paper proofs, not formalized.",
+  "aiDisclosure": "AI tools assisted the work. No external peer review is claimed."
+}

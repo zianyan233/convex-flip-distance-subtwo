@@ -1,0 +1,11 @@
+cff-version: 1.2.0
+message: "Please cite this preprint if you use the result."
+title: "A Strictly Better-Than-Two Approximation for Convex Triangulation Flip Distance"
+authors:
+  - family-names: Wang
+    given-names: Yuanhongde
+    orcid: https://orcid.org/0009-0002-0915-1481
+date-released: 2026-12-15
+version: 1.0.0
+type: software
+license: MIT

@@ -1,0 +1,9 @@
+{"gates_nonempty": 0, "irreducible": 0, "n": 3, "pairs": 0, "paths": 0, "selected": {}, "triangulations": 1, "worst_length": 0, "worst_opt": 0}
+{"gates_nonempty": 0, "irreducible": 0, "n": 4, "pairs": 1, "paths": 2, "selected": {}, "triangulations": 2, "worst_length": 1, "worst_opt": 1}
+{"gates_nonempty": 0, "irreducible": 0, "n": 5, "pairs": 10, "paths": 20, "selected": {}, "triangulations": 5, "worst_length": 1, "worst_opt": 1}
+{"gates_nonempty": 0, "irreducible": 8, "n": 6, "pairs": 91, "paths": 182, "selected": {"fallback": 8}, "triangulations": 14, "worst_length": 1, "worst_opt": 1}
+{"gates_nonempty": 14, "irreducible": 210, "n": 7, "pairs": 861, "paths": 1722, "selected": {"fallback": 210}, "triangulations": 42, "worst_length": 6, "worst_opt": 5}
+{"gates_nonempty": 440, "irreducible": 3824, "n": 8, "pairs": 8646, "paths": 17292, "selected": {"dual-fans": 4, "fallback": 3816, "gates": 4}, "triangulations": 132, "worst_length": 8, "worst_opt": 6}
+{"discovered_protected_vertices": 337, "inflated_fixtures": 36, "max_n": 64, "native_fixtures": 39, "seed": 20261214, "solve_counts": {"fallback": 61, "gates": 14}, "synthetic_run_vertices": 458}
+reference_sha256 8828d32ab995cd2be68ff224184e3173a61cde4f5232fc3476cbb2f3f902a085
+verifier_sha256 212d82c25d34303c37b41cd6ca2cb911eabcd763e8cf7bb9bdfefd05b5a994fd
